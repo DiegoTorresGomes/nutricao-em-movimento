@@ -87,7 +87,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   const nutritionistSettings = nutritionistConfig;
   const authorPhoto = nutritionistSettings.photoUrl;
-  const optimizeAuthorPhoto = authorPhoto.startsWith("https://res.cloudinary.com/");
+  const optimizeAuthorPhoto = authorPhoto.startsWith("/images/") || authorPhoto.startsWith("https://res.cloudinary.com/");
 
   if (!article) {
     notFound();
