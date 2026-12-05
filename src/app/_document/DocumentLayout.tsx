@@ -21,7 +21,7 @@ const playfair = localFont({
 const lato = Lato({
   variable: "--font-lato",
   subsets: ["latin"],
-  weight: ["300", "400", "700", "900"],
+  weight: ["400", "700", "900"],
 });
 
 export const metadata: Metadata = {

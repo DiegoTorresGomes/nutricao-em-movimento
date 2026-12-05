@@ -2,7 +2,7 @@ const versionedUpload =
   /^(https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/)(v\d+\/[^?#\s]+\.(?:avif|jpe?g|png|webp))$/i;
 
 const imageWidths = {
-  cover: [360, 640, 960, 1280, 1600],
+  cover: [360, 640, 768, 960, 1280, 1600],
   card: [320, 480, 640, 800],
   thumbnail: [112, 224, 336],
 } as const;

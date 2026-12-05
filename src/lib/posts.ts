@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { nutritionistConfig } from "@/config/nutritionist";
 
@@ -104,19 +105,23 @@ export async function getPublishedPostsCount() {
   });
 }
 
-export async function getPublishedPostBySlug(slug: string) {
+export const getPublishedPostBySlug = cache(async (slug: string) => {
   return prisma.post.findFirst({
     where: {
       slug,
       status: "PUBLISHED",
       language: "pt",
     },
-    include: {
-      category: true,
-      author: true,
+    select: {
+      ...listingSelect,
+      categoryId: true,
+      content: true,
+      editorialUpdatedAt: true,
+      readTime: true,
+      seoDescription: true,
     },
   });
-}
+});
 
 export async function getArticleOfWeek() {
   const articleOfWeek = await prisma.post.findFirst({
@@ -125,10 +130,7 @@ export async function getArticleOfWeek() {
       language: "pt",
       isArticleOfWeek: true,
     },
-    include: {
-      category: true,
-      author: true,
-    },
+    select: listingSelect,
     orderBy: {
       updatedAt: "desc",
     },
@@ -143,10 +145,7 @@ export async function getArticleOfWeek() {
       status: "PUBLISHED",
       language: "pt",
     },
-    include: {
-      category: true,
-      author: true,
-    },
+    select: listingSelect,
     orderBy: [
       {
         publishedAt: "desc",
@@ -169,10 +168,7 @@ export async function getRelatedPosts(categoryId: string, excludeId: string, lim
         id: excludeId,
       },
     },
-    include: {
-      category: true,
-      author: true,
-    },
+    select: listingSelect,
     orderBy: [
       {
         publishedAt: "desc",
@@ -202,10 +198,7 @@ export async function getRelatedPosts(categoryId: string, excludeId: string, lim
         },
       },
     },
-    include: {
-      category: true,
-      author: true,
-    },
+    select: listingSelect,
     orderBy: [
       {
         publishedAt: "desc",
@@ -226,10 +219,7 @@ export async function getLatestPublishedPosts(limit = 3) {
       status: "PUBLISHED",
       language: "pt",
     },
-    include: {
-      category: true,
-      author: true,
-    },
+    select: listingSelect,
     orderBy: [
       {
         publishedAt: "desc",
@@ -248,10 +238,7 @@ export async function getMostViewedPosts(limit = 8) {
       status: "PUBLISHED",
       language: "pt",
     },
-    include: {
-      category: true,
-      author: true,
-    },
+    select: listingSelect,
     orderBy: [
       {
         views: "desc",

@@ -8,12 +8,9 @@ import { HomePillars } from "@/components/sections/HomePillars";
 import { NewsletterSection } from "@/components/sections/NewsletterSection";
 import { NutritionistSection } from "@/components/sections/NutritionistSection";
 import { VisualCategories } from "@/components/sections/VisualCategories";
-import { getNutritionistSettings } from "@/lib/site-settings";
 import { getActiveCategories } from "@/lib/categories";
-import { getArticleOfWeek } from "@/lib/posts";
-import { getLatestPublishedPosts } from "@/lib/posts";
-import { getMostViewedPosts } from "@/lib/posts";
-import { getHomeSettings } from "@/lib/site-settings";
+import { getArticleOfWeek, getLatestPublishedPosts, getMostViewedPosts } from "@/lib/posts";
+import { getHomeSettings, getNutritionistSettings } from "@/lib/site-settings";
 import { nutritionistPersonSchema } from "@/config/nutritionist";
 import { siteBlogId, siteConfig, siteHomeUrl, sitePublisherSchema, siteWebsiteId } from "@/config/site";
 
@@ -58,13 +55,16 @@ type HomePageProps = {
 };
 
 export default async function HomePage({ searchParams }: HomePageProps) {
-  const params = await searchParams;
-  const nutritionistSettings = await getNutritionistSettings();
-  const categories = await getActiveCategories();
-  const articleOfWeek = await getArticleOfWeek();
-  const latestArticles = await getLatestPublishedPosts(3);
-  const mostViewedPosts = await getMostViewedPosts(8);
-  const homeSettings = await getHomeSettings();
+  const [params, homeSettings, nutritionistSettings, categories, articleOfWeek, latestArticles, mostViewedPosts] =
+    await Promise.all([
+      searchParams,
+      getHomeSettings(),
+      getNutritionistSettings(),
+      getActiveCategories(),
+      getArticleOfWeek(),
+      getLatestPublishedPosts(3),
+      getMostViewedPosts(8),
+    ]);
   const nutritionistSchema = nutritionistPersonSchema;
 
   const blogSchema = {
