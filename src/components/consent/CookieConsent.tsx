@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
-import { buildConsent, CONSENT_CHANGED, CONSENT_STORAGE_KEY, OPEN_CONSENT, readConsent, saveConsent } from "@/lib/consent";
+import { buildConsent, CONSENT_CHANGED, CONSENT_NOTICE_READY, CONSENT_STORAGE_KEY, OPEN_CONSENT, readConsent, saveConsent } from "@/lib/consent";
 
 import { CMP_CHANGED, getCmpState } from "@/lib/google-cmp";
 
 type PanelProps = {
+  unhydrated?: boolean;
   preferences: boolean;
   analytics: boolean;
   onAnalytics: (value: boolean) => void;
@@ -16,8 +17,8 @@ type PanelProps = {
 const buttonStyle = "rounded-full border border-[#556B2F] bg-white px-5 py-2.5 text-sm font-bold text-[#111111] hover:bg-[#FAF8F4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#556B2F]";
 
 /** Presentational panel kept separate so actual buttons can be exercised without third-party services. */
-export function CookieConsentPanel({ preferences, analytics, onAnalytics, onPreferences, onSave, onClose }: PanelProps) {
-  return <div role="dialog" aria-modal="false" aria-labelledby="cookie-consent-title" className="fixed inset-x-0 bottom-0 z-[60] max-h-[90dvh] overflow-y-auto px-3 pb-3 sm:px-4 sm:pb-4">
+export function CookieConsentPanel({ unhydrated, preferences, analytics, onAnalytics, onPreferences, onSave, onClose }: PanelProps) {
+  return <div role="dialog" aria-modal="false" aria-labelledby="cookie-consent-title" data-nem-consent-unhydrated={unhydrated ? "" : undefined} className="fixed inset-x-0 bottom-0 z-[60] max-h-[90dvh] overflow-y-auto px-3 pb-3 sm:px-4 sm:pb-4">
     <div className="mx-auto max-w-3xl rounded-3xl border border-black/10 bg-white p-5 shadow-xl sm:p-6">
       <h2 id="cookie-consent-title" tabIndex={-1} className="text-sm font-bold uppercase tracking-[0.22em] text-[#556B2F]">Sua privacidade</h2>
       <p className="mt-2 text-sm leading-6 text-neutral-700">Usamos armazenamento necessário para lembrar sua decisão. Com sua permissão, usamos o Google Analytics para estatísticas de uso do site; sem ela, nada é medido. Este aviso trata apenas de estatísticas e não autoriza publicidade: as escolhas de publicidade são feitas na mensagem do Google, quando exibida. Você pode mudar sua escolha a qualquer momento em “Preferências de cookies”, no rodapé. <Link href="/pt/politica-de-cookies" className="font-semibold text-[#556B2F] underline">Política de Cookies</Link>.</p>
@@ -36,8 +37,9 @@ export function CookieConsentPanel({ preferences, analytics, onAnalytics, onPref
   </div>;
 }
 
-export function CookieConsent() {
-  const [visible, setVisible] = useState(false);
+export function CookieConsent({ renderInitialNotice = false }: { renderInitialNotice?: boolean } = {}) {
+  const [visible, setVisible] = useState(renderInitialNotice);
+  const [unhydrated, setUnhydrated] = useState(renderInitialNotice);
   const [preferences, setPreferences] = useState(false);
   const [analytics, setAnalytics] = useState(false);
   const [canClose, setCanClose] = useState(false);
@@ -71,6 +73,8 @@ export function CookieConsent() {
     window.addEventListener(OPEN_CONSENT, reopen);
     window.addEventListener(CONSENT_CHANGED, changed);
     window.addEventListener("storage", storage);
+    setUnhydrated(false);
+    window.dispatchEvent(new Event(CONSENT_NOTICE_READY));
     return () => {
       window.removeEventListener(CMP_CHANGED, cmpChanged);
       window.removeEventListener(OPEN_CONSENT, reopen);
@@ -83,5 +87,5 @@ export function CookieConsent() {
   }, [visible, preferences]);
   if (!visible) return null;
   const close = () => { setVisible(false); opener.current?.focus(); };
-  return <CookieConsentPanel preferences={preferences} analytics={analytics} onAnalytics={setAnalytics} onPreferences={() => setPreferences(true)} onSave={(value) => { saveConsent(buildConsent(value)); close(); }} onClose={canClose ? close : undefined} />;
+  return <CookieConsentPanel unhydrated={unhydrated} preferences={preferences} analytics={analytics} onAnalytics={setAnalytics} onPreferences={() => setPreferences(true)} onSave={(value) => { saveConsent(buildConsent(value)); close(); }} onClose={canClose ? close : undefined} />;
 }

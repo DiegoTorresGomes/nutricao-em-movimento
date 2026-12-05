@@ -35,6 +35,52 @@ test("defaults deny four signals without fetching any resource", () => {
   assert.equal(queue[0][0], "consent"); assert.equal(queue[0][1], "default");
   assert.deepEqual(JSON.parse(JSON.stringify(queue[0][2])), { ad_storage:"denied", ad_user_data:"denied", ad_personalization:"denied", analytics_storage:"denied" });
 });
+test("the server-rendered notice is revealed early for unresolved visitors only", () => {
+  const versionMismatch = JSON.stringify({ ...buildConsent(true), version: 2 });
+  const expired = JSON.stringify({ ...buildConsent(false), updatedAt: "2000-01-01T00:00:00Z" });
+  const accepted = JSON.stringify(buildConsent(true));
+  const rejected = JSON.stringify(buildConsent(false));
+  const rule = consentModule.CONSENT_NOTICE_HIDDEN_RULE;
+  for (const [stored, cookie, hidden] of [
+    [null, "", false], [versionMismatch, "", false], [expired, "", false],
+    [accepted, "", true], [rejected, "", true], ["{", "", false],
+    [null, `${CONSENT_COOKIE_NAME}=${encodeURIComponent(rejected)}`, true],
+  ] as const) {
+    const rules = [rule];
+    const window = new EventTarget();
+    Object.assign(window, { localStorage: { getItem: (key: string) => key === CONSENT_STORAGE_KEY ? stored : null } });
+    const sheet = {
+      cssRules: rules,
+      deleteRule: (index: number) => rules.splice(index, 1),
+    };
+    const document = { cookie, getElementById: () => ({ sheet }) };
+    vm.runInNewContext(consentModule.consentNoticeBootstrapScript(), { window, document });
+    assert.equal(Boolean(rules.length), hidden);
+  }
+});
+test("the provisional notice steps aside for the Google CMP until React takes over", () => {
+  const rule = consentModule.CONSENT_NOTICE_HIDDEN_RULE;
+  const rules = [rule];
+  const window = Object.assign(new EventTarget(), { __nemCmp: { uiShown: true }, localStorage: { getItem: () => null } });
+  const sheet = {
+    cssRules: rules,
+    insertRule: (value: string, index: number) => rules.splice(index, 0, value),
+    deleteRule: (index: number) => rules.splice(index, 1),
+  };
+  const document = { cookie: "", getElementById: () => ({ sheet }) };
+  vm.runInNewContext(consentModule.consentNoticeBootstrapScript(), { window, document });
+  assert.deepEqual(rules, [rule]);
+  window.__nemCmp.uiShown = false;
+  window.dispatchEvent(new Event(cmpModule.CMP_CHANGED));
+  assert.deepEqual(rules, []);
+  window.__nemCmp.uiShown = true;
+  window.dispatchEvent(new Event(cmpModule.CMP_CHANGED));
+  assert.deepEqual(rules, [rule]);
+  window.dispatchEvent(new Event(consentModule.CONSENT_NOTICE_READY));
+  window.__nemCmp.uiShown = false;
+  window.dispatchEvent(new Event(cmpModule.CMP_CHANGED));
+  assert.deepEqual(rules, [rule]);
+});
 test("new visitor: no optional script; no decision is persisted automatically", () => {
   const b=browser(); assert.equal(readConsent(), null); applyConsentServices(null, "G-TEST123"); assert.equal(b.scripts.length,0); assert.equal(b.storage.size,0);
 });
@@ -250,7 +296,7 @@ test("controller: new user, rejection, reopen, category change, accept and reloa
   const ReactHooks={...React,useState:(initial:unknown)=>{const i=index++; if(!(i in values))values[i]=initial;return [values[i],(value:unknown)=>{values[i]=value;dirty=true;}];},useRef:(initial:unknown)=>{const i=index++;if(!(i in values))values[i]={current:initial};return values[i];},useEffect:(effect:()=>void|(()=>void),deps:unknown[])=>{const i=index++;if(!dependencies[i]||deps.some((v,n)=>!Object.is(v,dependencies[i]![n]))) {dependencies[i]=deps;pending.push(()=>{cleanups[i]?.();cleanups[i]=effect();});}}};
   const testModule={exports:{} as {CookieConsent:()=>React.ReactElement<React.ComponentProps<typeof CookieConsentPanel>>|null}};
   const HTMLElementMock=class {};
-  const context={module:testModule,exports:testModule.exports,require:(id:string)=>id==="react"?ReactHooks:id==="react/jsx-runtime"?jsxRuntime:id==="next/link"?{default:"a",__esModule:true}:id==="@/lib/google-cmp"?cmpModule:id==="@/lib/consent"?consentModule:(()=>{throw Error(id);})(),window,document,HTMLElement:HTMLElementMock};
+  const context={module:testModule,exports:testModule.exports,require:(id:string)=>id==="react"?ReactHooks:id==="react/jsx-runtime"?jsxRuntime:id==="next/link"?{default:"a",__esModule:true}:id==="@/lib/google-cmp"?cmpModule:id==="@/lib/consent"?consentModule:(()=>{throw Error(id);})(),window,document,Event,HTMLElement:HTMLElementMock};
   const output=ts.transpileModule(fs.readFileSync("src/components/consent/CookieConsent.tsx","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
   vm.runInNewContext(output,context);
   let tree:ReturnType<typeof testModule.exports.CookieConsent>=null;

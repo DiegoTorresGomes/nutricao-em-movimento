@@ -1,4 +1,4 @@
-import { getCmpState, GOOGLE_STATUS } from "./google-cmp";
+import { CMP_CHANGED, getCmpState, GOOGLE_STATUS } from "./google-cmp";
 /**
  * First-party statistics consent (the site banner is the statistics authority for every visitor).
  * Not a certified CMP and not legal proof of consent. Advertising stays with the Google CMP.
@@ -11,6 +11,9 @@ const LEGACY_STORAGE_KEYS = ["nem-consent-v1", "nem-consent-v2"];
 export const CONSENT_MAX_AGE = 60 * 60 * 24 * 180;
 export const CONSENT_CHANGED = "nem:consent-changed";
 export const OPEN_CONSENT = "nem:open-consent";
+export const CONSENT_NOTICE_READY = "nem:consent-notice-ready";
+export const CONSENT_NOTICE_STYLE_ID = "nem-consent-notice-style";
+export const CONSENT_NOTICE_HIDDEN_RULE = "[data-nem-consent-unhydrated]{display:none}";
 export type ConsentState = {
   necessary: true;
   analytics: boolean;
@@ -23,35 +26,60 @@ export function buildConsent(analytics: boolean): ConsentState {
   return { necessary: true, analytics, ads: false, updatedAt: new Date().toISOString(), version: CONSENT_VERSION };
 }
 export function getDefaultConsent(): ConsentState { return buildConsent(false); }
-function parseConsent(raw: string | null): ConsentState | null {
+function parseConsent(raw: string | null, version: number, maxAge: number): ConsentState | null {
   if (!raw) return null;
   try {
     const value = JSON.parse(raw) as Partial<ConsentState>;
     const age = Date.now() - Date.parse(value.updatedAt ?? "");
-    if (value.version !== CONSENT_VERSION || value.necessary !== true ||
+    if (value.version !== version || value.necessary !== true ||
       typeof value.analytics !== "boolean" || typeof value.ads !== "boolean" ||
-      !Number.isFinite(age) || age < 0 || age >= CONSENT_MAX_AGE * 1000) return null;
+      !Number.isFinite(age) || age < 0 || age >= maxAge * 1000) return null;
     return { ...value, ads: false } as ConsentState;
+  } catch { return null; }
+}
+function readStoredConsent(parse: (raw: string | null) => ConsentState | null, storageKey: string, cookieName: string): ConsentState | null {
+  try {
+    const stored = parse(window.localStorage.getItem(storageKey));
+    if (stored) return stored;
+  } catch { /* Cookie fallback supports blocked localStorage. */ }
+  try {
+    const cookie = document.cookie.split("; ").find((part) => part.startsWith(cookieName + "="));
+    return parse(cookie ? decodeURIComponent(cookie.slice(cookieName.length + 1)) : null);
   } catch { return null; }
 }
 /** fresh=true re-reads storage after a cross-tab change, including deletion. */
 export function readConsent(fresh = false): ConsentState | null {
   if (typeof window === "undefined") return null;
   if (fresh) inMemory = null;
-  const memory = parseConsent(JSON.stringify(inMemory));
-  if (memory) return memory;
-  try {
-    const stored = parseConsent(window.localStorage.getItem(CONSENT_STORAGE_KEY));
-    if (stored) return stored;
-  } catch { /* Cookie fallback supports blocked localStorage. */ }
-  try {
-    const cookie = document.cookie.split("; ").find((part) => part.startsWith(CONSENT_COOKIE_NAME + "="));
-    return parseConsent(cookie ? decodeURIComponent(cookie.slice(CONSENT_COOKIE_NAME.length + 1)) : null);
-  } catch { return null; }
+  const parse = (raw: string | null) => parseConsent(raw, CONSENT_VERSION, CONSENT_MAX_AGE);
+  return parse(JSON.stringify(inMemory)) ?? readStoredConsent(parse, CONSENT_STORAGE_KEY, CONSENT_COOKIE_NAME);
 }
+
+/** Reveals the server-rendered notice before hydration. Does not persist or apply consent. */
+export function consentNoticeBootstrapScript(): string {
+  return `(() => {
+  const style = document.getElementById(${JSON.stringify(CONSENT_NOTICE_STYLE_ID)})?.sheet;
+  if (!style) return;
+  const parse = (${parseConsent.toString()});
+  const readStoredConsent = (${readStoredConsent.toString()});
+  const update = () => {
+    const stored = readStoredConsent(raw => parse(raw, ${CONSENT_VERSION}, ${CONSENT_MAX_AGE}), ${JSON.stringify(CONSENT_STORAGE_KEY)}, ${JSON.stringify(CONSENT_COOKIE_NAME)});
+    const hide = Boolean(stored || window.__nemCmp?.uiShown);
+    // Keep the DOM identical for React hydration. Only the stylesheet rule changes.
+    if (hide && !style.cssRules.length) style.insertRule(${JSON.stringify(CONSENT_NOTICE_HIDDEN_RULE)}, 0);
+    if (!hide && style.cssRules.length) style.deleteRule(0);
+  };
+  update();
+  window.addEventListener(${JSON.stringify(CMP_CHANGED)}, update);
+  window.addEventListener(${JSON.stringify(CONSENT_NOTICE_READY)}, () => {
+    window.removeEventListener(${JSON.stringify(CMP_CHANGED)}, update);
+  }, { once: true });
+})();`;
+}
+
 export function saveConsent(consent: ConsentState): void {
   if (typeof window === "undefined") return;
-  const next = parseConsent(JSON.stringify(consent));
+  const next = parseConsent(JSON.stringify(consent), CONSENT_VERSION, CONSENT_MAX_AGE);
   if (!next) return;
   inMemory = next;
   try {

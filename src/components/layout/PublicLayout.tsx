@@ -1,5 +1,6 @@
 import { ConsentedAnalytics } from "@/components/analytics/ConsentedAnalytics";
 ﻿import { CookieConsent } from "@/components/consent/CookieConsent";
+import { consentNoticeBootstrapScript, CONSENT_NOTICE_HIDDEN_RULE, CONSENT_NOTICE_STYLE_ID } from "@/lib/consent";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 
@@ -13,7 +14,9 @@ export function PublicLayout({ children }: PublicLayoutProps) {
       <Header />
       {children}
       <Footer />
-      <CookieConsent />
+      <style id={CONSENT_NOTICE_STYLE_ID}>{CONSENT_NOTICE_HIDDEN_RULE}</style>
+      <script dangerouslySetInnerHTML={{ __html: consentNoticeBootstrapScript() }} />
+      <CookieConsent renderInitialNotice />
       <ConsentedAnalytics />
     </div>
   );
