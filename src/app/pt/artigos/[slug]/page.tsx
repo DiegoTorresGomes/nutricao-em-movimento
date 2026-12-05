@@ -21,6 +21,10 @@ type ArticlePageProps = {
   }>;
 };
 
+function articleImageUrl(src: string, width: number) {
+  return `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=75`;
+}
+
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const { slug } = await params;
   const article = await getPublishedPostBySlug(slug);
@@ -82,6 +86,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const article = await getPublishedPostBySlug(slug);
 
   const nutritionistSettings = nutritionistConfig;
+  const authorPhoto = nutritionistSettings.photoUrl;
+  const optimizeAuthorPhoto = authorPhoto.startsWith("https://res.cloudinary.com/");
 
   if (!article) {
     notFound();
@@ -172,7 +178,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                   </li>
                   <li aria-hidden="true">/</li>
                   <li>
-                    <Link href="/pt/artigos" className="transition hover:text-[#556B2F]">
+                    <Link href="/pt/artigos" prefetch={false} className="transition hover:text-[#556B2F]">
                       Artigos
                     </Link>
                   </li>
@@ -192,7 +198,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               <p className="mt-6 text-lg leading-8 text-neutral-700">{article.description}</p>
 
               <div className="mt-7 flex flex-wrap gap-3 text-sm text-neutral-500">
-                <Link href={nutritionistConfig.authorPath} className="font-bold text-[#465a28] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#556B2F]">
+                <Link href={nutritionistConfig.authorPath} prefetch={false} className="font-bold text-[#465a28] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#556B2F]">
                   Por {nutritionistConfig.displayName} · {nutritionistConfig.credential}
                 </Link>
                 <span>
@@ -245,11 +251,14 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
                 <div className="mt-5 flex items-center gap-4">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-[#E9DCC9]">
-                    {nutritionistSettings.photoUrl ? (
+                    {authorPhoto ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={nutritionistSettings.photoUrl}
+                        srcSet={optimizeAuthorPhoto ? `${articleImageUrl(authorPhoto, 64)} 1x, ${articleImageUrl(authorPhoto, 128)} 2x` : undefined}
+                        src={optimizeAuthorPhoto ? articleImageUrl(authorPhoto, 64) : authorPhoto}
                         alt={nutritionistSettings.photoAlt}
+                        width={64}
+                        height={64}
                         loading="lazy"
                         decoding="async"
                         className="h-full w-full object-cover"

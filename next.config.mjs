@@ -1,5 +1,7 @@
 /** @type {import("next").NextConfig} */
 const nextConfig = {
+  // Let middleware combine the slash and canonical host in one redirect.
+  skipTrailingSlashRedirect: true,
   experimental: {
     globalNotFound: true,
   },

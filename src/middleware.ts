@@ -7,10 +7,14 @@ const canonicalOrigin = new URL(siteConfig.url);
 
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+  const hasTrailingSlash = pathname !== normalizedPath;
+  const isFrameworkAsset = pathname.startsWith("/_next/static") || pathname.startsWith("/_next/image");
+  if (isFrameworkAsset && !hasTrailingSlash) return NextResponse.next();
 
   // Resolve both host variants directly to the canonical destination, before
   // the general www redirect. Never query the publication database here.
-  if (pathname === consolidationSourcePath) {
+  if (normalizedPath === consolidationSourcePath) {
     const destination = new URL(consolidationTargetUrl);
     destination.search = request.nextUrl.search;
     return NextResponse.redirect(destination, 301);
@@ -24,15 +28,16 @@ export function middleware(request: NextRequest) {
     .toLowerCase() ?? request.nextUrl.hostname;
 
   const isApex = requestHost === "nutricaoemovimento.com";
-  const isHomeEntry = pathname === "/" || pathname === "/index.html";
-  if (isHomeEntry || isApex) {
-    const canonicalUrl = request.nextUrl.clone();
-    if (isHomeEntry) {
-      canonicalUrl.pathname = siteConfig.homePath;
+  const isHomeEntry = normalizedPath === "/" || normalizedPath === "/index.html";
+  if (isHomeEntry || isApex || hasTrailingSlash) {
+    // NextURL retains the incoming trailing-slash flag when cloned.
+    const canonicalUrl = hasTrailingSlash ? new URL(request.nextUrl.href) : request.nextUrl.clone();
+    if (isHomeEntry || hasTrailingSlash) {
+      canonicalUrl.pathname = isHomeEntry ? siteConfig.homePath : normalizedPath;
     }
     if (isApex || requestHost === canonicalOrigin.hostname) {
       canonicalUrl.protocol = canonicalOrigin.protocol;
-      canonicalUrl.hostname = canonicalOrigin.hostname;
+      canonicalUrl.hostname = isFrameworkAsset ? requestHost : canonicalOrigin.hostname;
       canonicalUrl.port = canonicalOrigin.port;
     }
 
@@ -65,5 +70,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image).*)"],
+  matcher: ["/:path*"],
 };
