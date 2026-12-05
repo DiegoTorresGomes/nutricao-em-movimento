@@ -16,7 +16,9 @@ assert.ok(article, 'A published article must be available for the route check');
 const publicPages = ['/pt', '/pt?fc=alwaysshow&fctype=gdpr', '/pt/artigos', article, '/pt/autora/weverlyn-alves', '/pt/sobre', '/pt/contato', '/pt/politica-de-cookies', '/pt/politica-de-privacidade', '/pt/termos-de-uso', '/pt/politica-editorial', '/pt/disclaimer'];
 const technicalResponses = ['/feed.xml', '/sitemap.xml', '/robots.txt', '/ads.txt', '/manifest.webmanifest', '/images/og/nutricao-em-movimento.jpg'];
 const unmatched = ['/not-a-real-page-adsense-audit', '/pt/not-a-real-page-adsense-audit', '/pt/artigos/not-a-real-article-adsense-audit', '/api/adsense-audit-not-found'];
-const paths = ['/', ...publicPages, '/login', '/login/2fa', '/administracao', '/administracao/artigos', '/administracao/seguranca', '/administracao/logout', '/api/newsletter/confirm', ...unmatched, ...technicalResponses];
+const campaignQuery = '?utm_source=instagram&utm_campaign=auditoria%20seo';
+const homeEntries = ['/', `/${campaignQuery}`, `/index.html${campaignQuery}`];
+const paths = [...homeEntries, ...publicPages, '/login', '/login/2fa', '/administracao', '/administracao/artigos', '/administracao/seguranca', '/administracao/logout', '/api/newsletter/confirm', ...unmatched, ...technicalResponses];
 
 for (const path of paths) {
   const response = await fetch(base + path, { redirect: 'manual' });
@@ -32,10 +34,11 @@ for (const path of paths) {
   if (!isPublic && !unmatched.includes(path)) {
     assert.ok(!body.includes(adsenseUrl), `Unexpected AdSense URL: ${path}`);
   }
-  if (path === '/') {
-    assert.equal(response.status, 307, 'Root must preserve its redirect');
-    assert.equal(response.headers.get('location'), '/pt');
-    assert.ok(head?.[0].includes('<link rel="canonical" href="https://www.nutricaoemovimento.com/pt"'));
+  if (homeEntries.includes(path)) {
+    assert.equal(response.status, 308, 'Home entry must redirect permanently');
+    const location = new URL(response.headers.get('location'), base);
+    assert.equal(location.pathname, '/pt');
+    assert.deepEqual([...location.searchParams], [...new URL(path, base).searchParams]);
   }
   if (isPublic) {
     assert.equal(response.status, 200, path);
@@ -49,7 +52,8 @@ for (const path of paths) {
     assert.equal((head[0].match(/<meta name="google-adsense-account"[^>]*>/g) || []).length, 1, path);
     assert.ok(head[0].includes(`name="google-adsense-account" content="${publisher}"`), path);
     if (path === '/pt') {
-      assert.ok(head[0].includes('<title>Nutrição &amp; Movimento | Nutrição &amp; Movimento</title>'));
+      assert.ok(html.includes('<title>Nutrição &amp; Movimento</title>'));
+      assert.ok(html.includes('<link rel="canonical" href="https://www.nutricaoemovimento.com/pt"'));
     }
 
     const defaults = scripts.filter(([, , body]) => body.trimStart().startsWith('window.dataLayer ='));
@@ -70,6 +74,10 @@ for (const path of paths) {
   }
   if (path === '/login' || path === '/administracao/logout') assert.equal(response.status, 200, path);
   if (unmatched.includes(path)) assert.equal(response.status, 404, path);
+  if (path === '/login' || (html && unmatched.includes(path))) {
+    assert.match(html, /<meta name="robots" content="noindex(?:,\s*nofollow)?"/i);
+    assert.doesNotMatch(html, /<link rel="canonical"/i);
+  }
   if (path === '/api/newsletter/confirm') {
     assert.ok([307, 503].includes(response.status), path);
     assert.ok(!html, path);

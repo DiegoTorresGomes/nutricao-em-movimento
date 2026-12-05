@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ContactClickEvent } from "@/lib/consent-services";
 
 type ButtonVariant = "dark" | "light" | "outline" | "olive";
 
@@ -8,6 +9,7 @@ type ButtonProps = {
   variant?: ButtonVariant;
   external?: boolean;
   className?: string;
+  analyticsEvent?: ContactClickEvent;
 };
 
 const baseClasses =
@@ -27,19 +29,20 @@ export function Button({
   variant = "dark",
   external = false,
   className = "",
+  analyticsEvent,
 }: ButtonProps) {
   const classes = `${baseClasses} ${variants[variant]} ${className}`;
 
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noreferrer" className={classes}>
+      <a href={href} target="_blank" rel="noreferrer" className={classes} data-analytics-event={analyticsEvent}>
         {children}
       </a>
     );
   }
 
   return (
-    <Link href={href} className={classes}>
+    <Link href={href} className={classes} data-analytics-event={analyticsEvent}>
       {children}
     </Link>
   );

@@ -14,23 +14,23 @@ import { getArticleOfWeek } from "@/lib/posts";
 import { getLatestPublishedPosts } from "@/lib/posts";
 import { getMostViewedPosts } from "@/lib/posts";
 import { getHomeSettings } from "@/lib/site-settings";
-import { nutritionistConfig, nutritionistPersonSchema } from "@/config/nutritionist";
-import { siteConfig } from "@/config/site";
+import { nutritionistPersonSchema } from "@/config/nutritionist";
+import { siteBlogId, siteConfig, siteHomeUrl, sitePublisherSchema, siteWebsiteId } from "@/config/site";
 
 export const metadata: Metadata = {
-  title: "Nutrição & Movimento",
+  title: { absolute: siteConfig.name },
   description:
     "Nutrição real para uma vida em movimento. Conteúdos sobre comportamento alimentar, emagrecimento sustentável e Bem-Estar Nutricional.",
 
   alternates: {
-    canonical: "/pt",
+    canonical: siteHomeUrl,
   },
 
   openGraph: {
     title: "Nutrição & Movimento",
     description:
       "Nutrição real para uma vida em movimento. Conteúdos sobre comportamento alimentar, emagrecimento sustentável e Bem-Estar Nutricional.",
-    url: "/pt",
+    url: siteHomeUrl,
     type: "website",
     images: [
       {
@@ -70,30 +70,24 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const blogSchema = {
     "@context": "https://schema.org",
     "@type": "Blog",
-    name: "Nutrição & Movimento",
+    "@id": siteBlogId,
+    name: siteConfig.name,
     description:
       "Conteúdos sobre comportamento alimentar, emagrecimento sustentável e Bem-Estar Nutricional.",
-    url: siteConfig.url,
-    publisher: {
-      "@type": "Person",
-      "@id": `${nutritionistConfig.authorUrl}#person`,
-      name: nutritionistConfig.name,
-      url: nutritionistConfig.authorUrl,
-    },
+    url: siteHomeUrl,
+    inLanguage: "pt-BR",
+    isPartOf: { "@id": siteWebsiteId },
+    publisher: sitePublisherSchema,
   };
 
   const websiteSchema = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "Nutrição & Movimento",
-    url: siteConfig.url,
+    "@id": siteWebsiteId,
+    name: siteConfig.name,
+    url: siteHomeUrl,
     inLanguage: "pt-BR",
-    publisher: {
-      "@type": "Person",
-      "@id": `${nutritionistConfig.authorUrl}#person`,
-      name: nutritionistConfig.name,
-      url: nutritionistConfig.authorUrl,
-    },
+    publisher: sitePublisherSchema,
     potentialAction: {
       "@type": "SearchAction",
       target: {

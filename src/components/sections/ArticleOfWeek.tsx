@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { SectionLabel } from "@/components/ui/SectionLabel";
+import { responsiveImageProps } from "@/lib/cloudinary/responsive-image";
 
 type ArticleOfWeekProps = {
   article: {
@@ -34,11 +35,14 @@ export function ArticleOfWeek({ article }: ArticleOfWeekProps) {
             {article.coverImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={article.coverImage}
+                {...responsiveImageProps(
+                  article.coverImage,
+                  "(min-width: 1280px) 672px, (min-width: 768px) 52vw, calc(100vw - 32px)",
+                )}
                 alt={article.title}
                 loading="lazy"
                 decoding="async"
-                className="h-full w-full object-cover"
+                className="aspect-[auto_3/2] h-full w-full object-cover"
               />
             ) : null}
           </div>

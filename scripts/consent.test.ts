@@ -6,10 +6,13 @@ import React from "react";
 import ts from "typescript";
 import * as cmpModule from "../src/lib/google-cmp";
 import * as consentModule from "../src/lib/consent";
+import * as contactSubjects from "../src/app/pt/contato/contact-subjects";
+import { nutritionistConfig } from "../src/config/nutritionist";
+import type { ContactFormState } from "../src/app/pt/contato/actions";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { buildConsent, readConsent, saveConsent, CONSENT_STORAGE_KEY, CONSENT_COOKIE_NAME, CONSENT_MAX_AGE, CONSENT_CHANGED, OPEN_CONSENT, openConsentPreferences, syncGoogleConsentMode } from "../src/lib/consent";
-import { applyConsentServices, leavePublicPage, isPublicPath } from "../src/lib/consent-services";
+import { applyConsentServices, leavePublicPage, isPublicPath, trackAnalyticsEvent } from "../src/lib/consent-services";
 import { CONSENT_DEFAULT_SCRIPT } from "../src/components/analytics/ConsentModeInit";
 import { CookieConsentPanel } from "../src/components/consent/CookieConsent";
 import { ADSENSE_CLIENT, ADSENSE_PUBLISHER } from "../src/config/monetization";
@@ -71,6 +74,157 @@ test("public/private boundary: no loaded service means no reload; leaving with G
 });
 test("no GA identifier: acceptance creates no request and never writes ad signals", () => {
   const b=browser(); syncGoogleConsentMode({...buildConsent(true),ads:true}); applyConsentServices(buildConsent(true),undefined); assert.equal(b.scripts.length,0); assert.deepEqual(b.calls[0][2], { analytics_storage: "granted" });
+});
+
+test("contact events require configured GA and active statistics consent and send only to GA", () => {
+  const b = browser();
+  const gaId = "G-TEST123";
+  const events = () => b.calls.filter(([command]) => command === "event");
+
+  trackAnalyticsEvent("click_whatsapp");
+  saveConsent(buildConsent(true));
+  trackAnalyticsEvent("click_agendamento");
+  assert.deepEqual(events(), []);
+
+  applyConsentServices(readConsent(), gaId);
+  trackAnalyticsEvent("click_whatsapp");
+  trackAnalyticsEvent("click_agendamento");
+  trackAnalyticsEvent("generate_lead");
+  assert.deepEqual(events(), [
+    ["event", "click_whatsapp", { send_to: gaId }],
+    ["event", "click_agendamento", { send_to: gaId }],
+    ["event", "generate_lead", { send_to: gaId }],
+  ]);
+
+  b.win.location.pathname = "/login";
+  trackAnalyticsEvent("generate_lead");
+  b.win.location.pathname = "/pt/contato";
+  b.win.__nemCmp = { api: true, gdprApplies: true, uiShown: true };
+  trackAnalyticsEvent("click_whatsapp");
+  b.win.__nemCmp = { api: false, uiShown: false };
+  saveConsent(buildConsent(false));
+  trackAnalyticsEvent("click_agendamento");
+  assert.equal(events().length, 3);
+  assert.equal(b.scripts.length, 1);
+});
+
+test("only a persisted contact returns the marker for generate_lead", async (t) => {
+  type ContactAction = typeof import("../src/app/pt/contato/actions").sendContactMessageAction;
+  const testModule = { exports: {} as { sendContactMessageAction: ContactAction } };
+  let databaseFails = false;
+  const create = t.mock.fn(async () => {
+    if (databaseFails) throw new Error("database unavailable");
+  });
+  const dependencies = new Map<string, unknown>([
+    ["next/headers", { headers: async () => new Headers() }],
+    ["@/lib/prisma", { prisma: { contactMessage: { create } } }],
+    ["@/lib/rate-limit", { rateLimit: () => ({ allowed: true }) }],
+    ["./contact-subjects", contactSubjects],
+  ]);
+  const source = fs.readFileSync("src/app/pt/contato/actions.ts", "utf8");
+  const output = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  vm.runInNewContext(output, {
+    exports: testModule.exports,
+    require(id: string) {
+      assert.ok(dependencies.has(id), id);
+      return dependencies.get(id);
+    },
+  });
+
+  const send = (overrides: Record<string, string> = {}) => {
+    const values = {
+      name: "Contato de teste",
+      email: "contato@example.invalid",
+      subject: contactSubjects.CONTACT_SUBJECTS[0],
+      message: "Mensagem para verificar o registro do formulário.",
+      renderedAt: String(Date.now() - 5000),
+      ...overrides,
+    };
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(values)) formData.set(key, value);
+    return testModule.exports.sendContactMessageAction({ status: "idle" }, formData);
+  };
+
+  const spamCases: Record<string, string>[] = [
+    { company: "bot" },
+    { renderedAt: String(Date.now()) },
+    { message: "https://a.invalid https://b.invalid https://c.invalid https://d.invalid https://e.invalid" },
+  ];
+  for (const formData of spamCases) {
+    const result = await send(formData);
+    assert.equal(result.status, "success");
+    assert.equal("recorded" in result, false);
+  }
+  assert.equal(create.mock.callCount(), 0);
+
+  const saved = await send();
+  assert.equal(saved.status === "success" && saved.recorded === true, true);
+  assert.equal(create.mock.callCount(), 1);
+
+  databaseFails = true;
+  const failed = await send();
+  assert.equal(failed.status, "error");
+  assert.equal("recorded" in failed, false);
+});
+
+test("contact reports each recorded response once, including consecutive successes", () => {
+  const events: string[] = [];
+  const refs: { current: unknown }[] = [];
+  const effects: (() => void)[] = [];
+  const testModule = { exports: {} as { ContactExperience: () => React.ReactNode } };
+  let state: ContactFormState;
+  let refIndex = 0;
+  const mocks = new Map<string, unknown>([
+    ["next/link", { default: "a", __esModule: true }],
+    ["react/jsx-runtime", jsxRuntime],
+    ["react-dom", {}],
+    ["react", {
+      useActionState: () => [state, () => {}],
+      useEffect: (effect: () => void) => effects.push(effect),
+      useId: () => "test-field",
+      useRef: (initial: unknown) => (refs[refIndex++] ??= { current: initial }),
+      useState: (initial: unknown) => [initial, () => {}],
+    }],
+    ["@/components/ui/SectionLabel", { SectionLabel: "span" }],
+    ["@/config/nutritionist", { nutritionistConfig }],
+    ["@/lib/consent-services", { trackAnalyticsEvent: (event: string) => events.push(event) }],
+    ["./contact-subjects", contactSubjects],
+    ["./actions", {}],
+  ]);
+  const source = fs.readFileSync("src/app/pt/contato/ContactExperience.tsx", "utf8");
+  const output = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  vm.runInNewContext(output, {
+    exports: testModule.exports,
+    require(id: string) {
+      assert.ok(mocks.has(id), id);
+      return mocks.get(id);
+    },
+  });
+
+  function render(nextState: ContactFormState) {
+    state = nextState;
+    refIndex = 0;
+    testModule.exports.ContactExperience();
+    for (const effect of effects.splice(0)) {
+      effect();
+      effect(); // Effects can replay without a new action response.
+    }
+  }
+
+  render({ status: "success" });
+  assert.deepEqual(events, []);
+
+  const first = { status: "success", recorded: true } as const;
+  render(first);
+  render(first);
+  assert.deepEqual(events, ["generate_lead"]);
+
+  render({ ...first });
+  assert.deepEqual(events, ["generate_lead", "generate_lead"]);
 });
 test("panel first layer gives equal access to accept, reject and preferences; buttons call their actual handlers", () => {
   const choices:boolean[]=[];let preferences=0;

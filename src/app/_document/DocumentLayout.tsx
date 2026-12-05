@@ -36,7 +36,6 @@ export const metadata: Metadata = {
     "Conteúdos sobre comportamento alimentar, emagrecimento sustentável e Bem-Estar Nutricional para quem busca saúde, constância e equilíbrio sem radicalismos.",
 
   applicationName: "Nutrição & Movimento",
-  other: { "google-adsense-account": ADSENSE_CLIENT },
 
   authors: [
     {
@@ -74,13 +73,7 @@ export const metadata: Metadata = {
     images: ["/images/og/nutricao-em-movimento.jpg"],
   },
 
-  robots: {
-    index: true,
-    follow: true,
-  },
-
   alternates: {
-    canonical: "/pt",
     types: {
       "application/rss+xml": [
         {
@@ -118,7 +111,13 @@ export default function DocumentLayout({
         */}
         <noscript data-nem-hydration-anchor="" />
         <script dangerouslySetInnerHTML={{ __html: CONSENT_DEFAULT_SCRIPT }} />
-        {adsense && <AdSenseHeadScript />}
+        {adsense && (
+          <>
+            {/* Keep the publisher marker in the initial head on streamed pages. */}
+            <meta name="google-adsense-account" content={ADSENSE_CLIENT} />
+            <AdSenseHeadScript />
+          </>
+        )}
       </head>
 
       <body className={`${playfair.variable} ${lato.variable}`}>

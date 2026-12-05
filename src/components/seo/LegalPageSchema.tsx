@@ -1,6 +1,4 @@
-import { siteConfig } from "@/config/site";
-
-const SITE_URL = siteConfig.url;
+import { siteConfig, siteHomeUrl, sitePublisherSchema, siteWebsiteId } from "@/config/site";
 
 type LegalPageSchemaProps = {
   title: string;
@@ -11,7 +9,7 @@ type LegalPageSchemaProps = {
 
 // Emits WebPage + BreadcrumbList JSON-LD for a static legal page.
 export function LegalPageSchema({ title, path, description }: LegalPageSchemaProps) {
-  const url = `${SITE_URL}${path}`;
+  const url = `${siteConfig.url}${path}`;
 
   const webPageSchema = {
     "@context": "https://schema.org",
@@ -22,14 +20,11 @@ export function LegalPageSchema({ title, path, description }: LegalPageSchemaPro
     inLanguage: "pt-BR",
     isPartOf: {
       "@type": "WebSite",
-      name: "Nutrição & Movimento",
-      url: SITE_URL,
+      "@id": siteWebsiteId,
+      name: siteConfig.name,
+      url: siteHomeUrl,
     },
-    publisher: {
-      "@type": "Organization",
-      name: "Nutrição & Movimento",
-      url: SITE_URL,
-    },
+    publisher: sitePublisherSchema,
   };
 
   const breadcrumbSchema = {
@@ -40,7 +35,7 @@ export function LegalPageSchema({ title, path, description }: LegalPageSchemaPro
         "@type": "ListItem",
         position: 1,
         name: "Início",
-        item: `${SITE_URL}/pt`,
+        item: siteHomeUrl,
       },
       {
         "@type": "ListItem",

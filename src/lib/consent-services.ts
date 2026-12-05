@@ -1,13 +1,17 @@
-import { analyticsDecision, clearOptionalCookies, syncGoogleConsentMode, type ConsentState } from "./consent";
+import { analyticsDecision, clearOptionalCookies, readConsent, syncGoogleConsentMode, type ConsentState } from "./consent";
+
+export type ContactClickEvent = "click_whatsapp" | "click_agendamento";
+type AnalyticsEvent = ContactClickEvent | "generate_lead";
+
 type AnalyticsWindow = Window & {
   gtag?: (...args: unknown[]) => void;
-  __nemAnalyticsLoaded?: boolean;
+  __nemAnalyticsId?: string;
 };
 export function isPublicPath(pathname: string): boolean {
   return pathname === "/pt" || pathname.startsWith("/pt/");
 }
 export function hasLoadedAnalytics(): boolean {
-  return Boolean((window as AnalyticsWindow).__nemAnalyticsLoaded || document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]'));
+  return Boolean((window as AnalyticsWindow).__nemAnalyticsId || document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]'));
 }
 export function applyConsentServices(consent: ConsentState | null, gaId: string | undefined): void {
   const { allowed, explicitDenial } = analyticsDecision(consent);
@@ -22,7 +26,7 @@ export function applyConsentServices(consent: ConsentState | null, gaId: string 
     if (explicitDenial) {
       clearOptionalCookies();
       // Removing a script node cannot undo executed code. A fresh document ends it.
-      if (browser.__nemAnalyticsLoaded) window.location.reload();
+      if (browser.__nemAnalyticsId) window.location.reload();
     }
     return;
   }
@@ -36,10 +40,22 @@ export function applyConsentServices(consent: ConsentState | null, gaId: string 
     script.id = "nem-google-analytics";
     script.async = true;
     script.src = "https://www.googletagmanager.com/gtag/js?id=" + identifier;
-    browser.__nemAnalyticsLoaded = true;
+    browser.__nemAnalyticsId = identifier;
     document.head.appendChild(script);
   }
 }
+
+export function trackAnalyticsEvent(event: AnalyticsEvent): void {
+  if (typeof window === "undefined" || !isPublicPath(window.location.pathname)) return;
+
+  const browser = window as AnalyticsWindow;
+  const identifier = browser.__nemAnalyticsId;
+  if (!identifier || Reflect.get(browser, "ga-disable-" + identifier)) return;
+  if (!analyticsDecision(readConsent()).allowed) return;
+
+  browser.gtag?.("event", event, { send_to: identifier });
+}
+
 export function leavePublicPage(): void {
   if (!hasLoadedAnalytics()) return;
   syncGoogleConsentMode(null);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { SectionLabel } from "@/components/ui/SectionLabel";
+import { responsiveImageProps } from "@/lib/cloudinary/responsive-image";
 
 type FeaturedArticle = {
   slug: string;
@@ -50,7 +51,11 @@ export function FeaturedArticles({ articles }: FeaturedArticlesProps) {
                   {article.coverImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={article.coverImage}
+                      {...responsiveImageProps(
+                        article.coverImage,
+                        "(min-width: 1280px) 400px, (min-width: 768px) 33vw, calc(100vw - 32px)",
+                        "card",
+                      )}
                       alt={article.title}
                       loading="lazy"
                       decoding="async"

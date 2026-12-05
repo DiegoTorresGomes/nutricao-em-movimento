@@ -8,11 +8,12 @@ import { ArticleCard } from "@/components/ui/ArticleCard";
 import { Button } from "@/components/ui/Button";
 import { nutritionistConfig } from "@/config/nutritionist";
 import { getPublishedPostBySlug, getRelatedPosts } from "@/lib/posts";
-import { siteConfig } from "@/config/site";
+import { siteBlogId, siteConfig, siteHomeUrl, sitePublisherSchema } from "@/config/site";
 import { articleModifiedAt } from "@/lib/editorial-dates";
 import { withoutInactiveNewsletterPromotions } from "@/lib/newsletter/public-display";
 import { articleBody } from "@/lib/editor/article-body";
 import { consolidationDescription } from "@/lib/editorial-consolidation";
+import { responsiveImageProps } from "@/lib/cloudinary/responsive-image";
 
 type ArticlePageProps = {
   params: Promise<{
@@ -27,6 +28,9 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
   if (!article) {
     return {
       title: "Artigo não encontrado",
+      alternates: null,
+      openGraph: null,
+      twitter: null,
     };
   }
 
@@ -107,14 +111,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         : undefined,
       sameAs: [nutritionistSettings.instagramUrl],
     },
-    publisher: {
-      "@type": "Organization",
-      name: "Nutrição & Movimento",
-      logo: {
-        "@type": "ImageObject",
-        url: `${siteConfig.url}/images/og/nutricao-em-movimento.jpg`,
-      },
-    },
+    isPartOf: { "@id": siteBlogId },
+    publisher: sitePublisherSchema,
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": `${siteConfig.url}/pt/artigos/${article.slug}`,
@@ -129,7 +127,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         "@type": "ListItem",
         position: 1,
         name: "Início",
-        item: `${siteConfig.url}/pt`,
+        item: siteHomeUrl,
       },
       {
         "@type": "ListItem",
@@ -218,9 +216,13 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                 {article.coverImage ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={article.coverImage}
+                    {...responsiveImageProps(
+                      article.coverImage,
+                      "(min-width: 1072px) 1024px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)",
+                    )}
                     alt={article.coverImageAlt ?? article.title}
-                    className="h-auto w-full object-contain"
+                    fetchPriority="high"
+                    className="aspect-[auto_3/2] h-auto w-full object-contain"
                   />
                 ) : null}
               </div>

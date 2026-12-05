@@ -27,12 +27,10 @@ export type ContactFieldErrors = Partial<
   Record<"name" | "email" | "subject" | "message", string>
 >;
 
-export type ContactFormState = {
-  status: "idle" | "success" | "error";
-  // Mensagem de nível de formulário (erro genérico / limite excedido).
-  formError?: string;
-  fieldErrors?: ContactFieldErrors;
-};
+export type ContactFormState =
+  | { status: "idle" }
+  | { status: "success"; recorded?: true }
+  | { status: "error"; formError?: string; fieldErrors?: ContactFieldErrors };
 
 async function getClientIp(): Promise<string | null> {
   const headersList = await headers();
@@ -155,5 +153,5 @@ export async function sendContactMessageAction(
     };
   }
 
-  return { status: "success" };
+  return { status: "success", recorded: true };
 }

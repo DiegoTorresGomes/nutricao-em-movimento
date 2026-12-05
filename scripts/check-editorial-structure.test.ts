@@ -172,9 +172,13 @@ test("sitemap and feed serialize publication/review dates, including absent date
   let posts = audit.articles.map(post => ({ ...post, publishedAt: new Date(post.publishedAt) as Date | null, editorialUpdatedAt: null as Date | null, updatedAt: new Date("2099-01-01T00:00:00Z") }));
   prisma.post.findMany = (async () => posts) as unknown as typeof original;
   try {
-    const entries = (await sitemap()).filter(item => item.url.includes("/pt/artigos/"));
+    const sitemapEntries = await sitemap();
+    const entries = sitemapEntries.filter(item => item.url.includes("/pt/artigos/"));
     assert.equal(entries.length, 31);
     entries.forEach((entry, index) => assert.equal((entry.lastModified as Date).toISOString(), posts[index].publishedAt!.toISOString()));
+    const sitemapHome = sitemapEntries.find(item => new URL(item.url).pathname === "/pt");
+    assert.ok(sitemapHome);
+    assert.equal(sitemapHome.lastModified, undefined);
     const xml = await (await GET()).text();
     assert.equal((xml.match(/<pubDate>/g) || []).length, 31);
     assert.doesNotMatch(xml, /2099/);

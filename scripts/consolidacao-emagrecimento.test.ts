@@ -19,6 +19,26 @@ test("A redirects directly with 301 on both hosts, preserving query without open
   assert.equal(middleware(new NextRequest(consolidationTargetUrl)).status, 200);
 });
 
+test("home and its legacy index redirect straight to /pt with the campaign query intact", () => {
+  const query = "?utm_source=instagram&utm_campaign=escolhas%20leves&tag=1&tag=2";
+  for (const host of ["nutricaoemovimento.com", "www.nutricaoemovimento.com"]) {
+    for (const pathname of ["/", "/index.html"]) {
+      const response = middleware(new NextRequest(`http://127.0.0.1:3107${pathname}${query}`, {
+        headers: { "x-forwarded-host": host },
+      }));
+      assert.equal(response.status, 308);
+      assert.equal(response.headers.get("location"), `https://www.nutricaoemovimento.com/pt${query}`);
+    }
+  }
+
+  const local = middleware(new NextRequest(`http://localhost:3107/${query}`));
+  assert.equal(local.status, 308);
+  assert.equal(local.headers.get("location"), `http://localhost:3107/pt${query}`);
+
+  const nested = middleware(new NextRequest("https://www.nutricaoemovimento.com/pt/artigos/index.html"));
+  assert.equal(nested.headers.get("location"), null);
+});
+
 test("inline links escape HTML and cannot introduce an external host or script", () => {
   assert.equal(renderInlineEditorialLinks('<b>[leia](/pt/contato)</b>'), '&lt;b&gt;<a href="/pt/contato">leia</a>&lt;/b&gt;');
   for (const input of ["[x](//evil.example)", "[x](javascript:alert(1))", "[x](/\\evil.example)"]) assert.ok(!renderInlineEditorialLinks(input).includes("<a "));

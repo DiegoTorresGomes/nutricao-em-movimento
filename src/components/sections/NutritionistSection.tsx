@@ -65,11 +65,11 @@ export function NutritionistSection({ settings }: NutritionistSectionProps) {
               Instagram
             </Button>
 
-            <Button href={settings.whatsappUrl} external variant="olive">
+            <Button href={settings.whatsappUrl} external variant="olive" analyticsEvent="click_whatsapp">
               WhatsApp
             </Button>
 
-            <Button href={settings.appointmentUrl} external variant="light">
+            <Button href={settings.appointmentUrl} external variant="light" analyticsEvent="click_agendamento">
               Agendar consulta
             </Button>
           </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { responsiveImageProps } from "@/lib/cloudinary/responsive-image";
 
 type ArticleCardVariant = "default" | "compact" | "horizontal";
 
@@ -29,9 +30,7 @@ export function ArticleCard({
   className = "",
   imageDraggable = true,
 }: ArticleCardProps) {
-  // "default" preserva EXATAMENTE o visual original — usado pela Home
-  // (ArticleCarousel) e pelos artigos individuais ("Artigos relacionados"),
-  // ambos fora do escopo da Fase 3. Nada aqui foi alterado.
+  // Usado no carrossel da home e na seção de artigos relacionados.
   if (variant === "default") {
     return (
       <Link
@@ -42,7 +41,7 @@ export function ArticleCard({
           {coverImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={coverImage}
+              {...responsiveImageProps(coverImage, "340px", "card")}
               alt={title}
               loading="lazy"
               decoding="async"
@@ -85,7 +84,11 @@ export function ArticleCard({
           {coverImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={coverImage}
+              {...responsiveImageProps(
+                coverImage,
+                "(min-width: 640px) 112px, 96px",
+                "thumbnail",
+              )}
               alt={title}
               loading="lazy"
               decoding="async"
@@ -121,7 +124,11 @@ export function ArticleCard({
           {coverImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={coverImage}
+              {...responsiveImageProps(
+                coverImage,
+                "(min-width: 640px) 400px, calc(100vw - 32px)",
+                "card",
+              )}
               alt={title}
               loading="lazy"
               decoding="async"

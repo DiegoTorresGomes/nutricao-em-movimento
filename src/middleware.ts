@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { siteConfig } from "./config/site";
 import { consolidationSourcePath, consolidationTargetUrl } from "./lib/editorial-consolidation";
 
+const canonicalOrigin = new URL(siteConfig.url);
+
 export function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
   // Resolve both host variants directly to the canonical destination, before
   // the general www redirect. Never query the publication database here.
-  if (request.nextUrl.pathname === consolidationSourcePath) {
+  if (pathname === consolidationSourcePath) {
     const destination = new URL(consolidationTargetUrl);
     destination.search = request.nextUrl.search;
     return NextResponse.redirect(destination, 301);
@@ -16,20 +21,25 @@ export function middleware(request: NextRequest) {
     ?.split(",", 1)[0]
     .trim()
     .split(":", 1)[0]
-    .toLowerCase();
+    .toLowerCase() ?? request.nextUrl.hostname;
 
-  if (requestHost === "nutricaoemovimento.com") {
+  const isApex = requestHost === "nutricaoemovimento.com";
+  const isHomeEntry = pathname === "/" || pathname === "/index.html";
+  if (isHomeEntry || isApex) {
     const canonicalUrl = request.nextUrl.clone();
-    canonicalUrl.protocol = "https:";
-    canonicalUrl.hostname = "www.nutricaoemovimento.com";
-    canonicalUrl.port = "";
+    if (isHomeEntry) {
+      canonicalUrl.pathname = siteConfig.homePath;
+    }
+    if (isApex || requestHost === canonicalOrigin.hostname) {
+      canonicalUrl.protocol = canonicalOrigin.protocol;
+      canonicalUrl.hostname = canonicalOrigin.hostname;
+      canonicalUrl.port = canonicalOrigin.port;
+    }
 
     return NextResponse.redirect(canonicalUrl, 308);
   }
 
   const response = NextResponse.next();
-
-  const pathname = request.nextUrl.pathname;
 
   if (
     pathname.startsWith("/administracao") ||
@@ -42,7 +52,6 @@ export function middleware(request: NextRequest) {
 
   if (
     pathname.startsWith("/pt") ||
-    pathname === "/" ||
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml"
   ) {

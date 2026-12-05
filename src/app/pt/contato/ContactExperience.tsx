@@ -5,6 +5,7 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { nutritionistConfig } from "@/config/nutritionist";
+import { trackAnalyticsEvent } from "@/lib/consent-services";
 import {
   CONTACT_CARDS,
   CONTACT_SUBJECTS,
@@ -51,6 +52,7 @@ export function ContactExperience() {
   const formRef = useRef<HTMLFormElement>(null);
   const subjectRef = useRef<HTMLSelectElement>(null);
   const formTopRef = useRef<HTMLDivElement>(null);
+  const lastLeadReported = useRef<ContactFormState | null>(null);
 
   const ids = {
     name: useId(),
@@ -64,13 +66,16 @@ export function ContactExperience() {
 
   const errors = state.status === "error" ? state.fieldErrors : undefined;
 
-  // Após sucesso: limpa os campos e o assunto, mantendo a confirmação visível.
   useEffect(() => {
-    if (state.status === "success") {
-      formRef.current?.reset();
-      setSubject("");
-    }
-  }, [state.status]);
+    if (state.status !== "success") return;
+
+    formRef.current?.reset();
+    setSubject("");
+    if (!state.recorded || lastLeadReported.current === state) return;
+
+    lastLeadReported.current = state;
+    trackAnalyticsEvent("generate_lead");
+  }, [state]);
 
   function selectSubject(value: ContactSubject) {
     setSubject(value);
@@ -151,6 +156,7 @@ export function ContactExperience() {
                 href={whatsappHref}
                 target="_blank"
                 rel="noreferrer"
+                data-analytics-event="click_whatsapp"
                 aria-label="Conversar com a nutricionista pelo WhatsApp (abre em nova aba)"
                 className="rounded-2xl border border-black/5 bg-[#FAF8F4] p-4 transition hover:border-[#556B2F]/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#556B2F]"
               >
